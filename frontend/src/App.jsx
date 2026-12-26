@@ -54,11 +54,21 @@ function App(){
     connect()
     return()=>{stopped=true;clearTimeout(retry);ws?.close()}
   },[])
-  useEffect(()=>{fetch('/api/matches/demo/leaderboard').then(r=>r.json()).then(d=>setLeaderboard(d.leaderboard||[])).catch(()=>{})},[tab,balls.length])
+  useEffect(()=>{
+    if(tab!=='leaderboard')return
+    const load=()=>fetch('/api/matches/demo/leaderboard').then(r=>r.json()).then(d=>setLeaderboard(d.leaderboard||[])).catch(()=>{})
+    load()
+    const timer=setInterval(load,10000)
+    return()=>clearInterval(timer)
+  },[tab])
   useEffect(()=>{fetch('/api/matches/demo/chat?limit=50').then(r=>r.json()).then(d=>setChat(d.messages||[])).catch(()=>{})},[])
   useEffect(()=>{
-    if(tab==='coach')fetch('/api/matches/demo/recommendations').then(r=>r.json()).then(d=>{setRecommendations(d.recommendations||[]);setRecommendationSource(d.source||'')}).catch(()=>setRecommendations(['Unable to load match recommendations.']))
-  },[tab,balls.length])
+    if(tab!=='coach')return
+    const load=()=>fetch('/api/matches/demo/recommendations').then(r=>r.json()).then(d=>{setRecommendations(d.recommendations||[]);setRecommendationSource(d.source||'')}).catch(()=>setRecommendations(['Unable to load match recommendations.']))
+    load()
+    const timer=setInterval(load,20000)
+    return()=>clearInterval(timer)
+  },[tab])
   async function auth(e){
     e.preventDefault();setError('')
     try{
