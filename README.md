@@ -1,56 +1,93 @@
-# Krikbuzz Live
+# Krikbuzz Live 🏏
 
-A real-time cricket match centre starter built with React, Vite, FastAPI, WebSockets and SQLite.
+A real-time cricket match centre starter built with **React + Vite**, **FastAPI**, **WebSockets**, and **SQLite**. It includes an always-live demo simulator, fan predictions, leaderboard, fan chat, AI match chat and tactical recommendations.
 
 ## Features
-- Live match dashboard with ball-by-ball updates
-- WebSocket feed and automatic demo simulator
-- JWT signup/login with fan and admin roles
-- Over-run predictions and leaderboard endpoint
-- Fan chat with basic moderation and rate limiting
-- Match Q&A based on recorded demo deliveries
+
+- Live ball-by-ball feed over WebSockets, with reconnect/replay from the last sequence number.
+- Demo simulator generates a delivery approximately every 2.5 seconds.
+- JWT authentication with fan/admin roles.
+- Prediction buckets for each upcoming over; correct predictions earn 10 points when the over completes.
+- Persistent fan chat, basic text moderation, optional Gemini moderation and rate limiting.
+- AI match chat grounded in current innings data, with a deterministic fallback when Gemini is not configured.
+- Batting, bowling and match recommendations based on live match state.
+- Match summary, score, run rate, wickets, leaderboard and REST API documentation.
 
 ## Requirements
+
 - Python 3.10+
 - Node.js 18+
 
-## Run the backend
+## Start the backend
+
 ```bash
 cd backend
 python -m venv .venv
-# Windows: .venv\Scripts\activate
+# Windows PowerShell: .venv\Scripts\Activate.ps1
 # macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
+# Optional: copy .env.example to .env and configure values
 uvicorn app.main:app --reload --port 8000
 ```
 
-## Run the frontend
-In another terminal:
+## Start the frontend
+
+In a second terminal:
+
 ```bash
 cd frontend
 npm install
 npm run dev
 ```
-Open http://localhost:5173. API docs: http://localhost:8000/docs.
+
+Open http://localhost:5173. Interactive API docs are at http://localhost:8000/docs.
 
 ## Demo admin
+
 - Email: `admin@krikbuzz.local`
 - Password: `Admin123!`
 
-Change the demo credentials and configure a strong `JWT_SECRET` before any deployment.
+This account is seeded for local demonstration only. Change/remove it before deploying publicly.
 
-## API overview
-- `GET /api/health`
-- `POST /api/auth/signup`
-- `POST /api/auth/login`
-- `GET /api/matches`
-- `GET /api/matches/{match_id}/balls?since=0`
-- `WS /ws?matchId=demo&since=0`
-- `POST /api/matches/{match_id}/predictions`
-- `GET /api/matches/{match_id}/leaderboard`
-- `POST /api/matches/{match_id}/chat`
-- `POST /api/matches/{match_id}/ask`
-- `POST /api/matches/{match_id}/simulate` (admin)
+## Optional Gemini AI
 
-## Development notes
-This is an initial development starter, not production-hardened. Prediction scoring is not yet implemented, AI commentary/moderation uses a basic local fallback, and SQLite is intended for local development. For production, add PostgreSQL/Redis, robust delivery sequencing and reconnect handling, a real AI provider, HTTPS/WSS, and stronger security controls.
+Copy `backend/.env.example` to `backend/.env` and set:
+
+```env
+GEMINI_API_KEY=your_gemini_api_key
+GEMINI_MODEL=gemini-2.5-flash
+```
+
+Restart FastAPI after setting the key. Without it, AI chat and recommendations use local data-driven fallback responses. Never commit `.env` or expose the API key in frontend code.
+
+## Main API routes
+
+| Method | Route | Purpose |
+|---|---|---|
+| GET | `/api/health` | Health and AI configuration status |
+| POST | `/api/auth/signup` | Create fan account |
+| POST | `/api/auth/login` | Login and receive JWT |
+| GET | `/api/matches` | List demo match |
+| GET | `/api/matches/{id}/balls?since=0` | Ball feed / replay |
+| GET | `/api/matches/{id}/summary` | Current innings score summary |
+| WS | `/ws?matchId=demo&since=0` | Live ball and chat updates |
+| POST | `/api/matches/{id}/predictions` | Submit next-over prediction (JWT) |
+| GET | `/api/matches/{id}/leaderboard` | Prediction points |
+| GET | `/api/matches/{id}/chat` | Chat history |
+| POST | `/api/matches/{id}/chat` | Send fan message (JWT) |
+| POST | `/api/matches/{id}/ai/chat` | Ask AI match assistant (JWT) |
+| POST | `/api/matches/{id}/ask` | Compatibility alias for AI chat (JWT) |
+| GET | `/api/matches/{id}/recommendations` | Match strategy recommendations |
+| POST | `/api/matches/{id}/simulate` | Add one delivery (admin JWT) |
+
+## Production checklist
+
+This repository is a development/demo implementation, not a production cricket data service. Before launch:
+
+- Replace the simulated feed with a licensed, authoritative cricket data provider.
+- Use PostgreSQL and Redis/pub-sub for multiple API workers and WebSocket fan-out.
+- Configure strong secrets, HTTPS/WSS, secure deployment secrets and stricter CORS.
+- Add robust innings, extras, strike rotation, dismissal, DLS and super-over rules.
+- Add persistent rate limiting, audit/moderation review and abuse reporting.
+- Add tests, observability, backups and provider/API failure handling.
+- Treat AI output as assistive commentary, not verified match data; validate AI-generated claims against the source feed.
