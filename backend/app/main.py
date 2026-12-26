@@ -12,7 +12,7 @@ from .database import Base, engine, get_db, SessionLocal
 from .models import User, Ball, Prediction, ChatMessage
 from .schemas import Signup, Login, PredictionIn, ChatIn, AskIn
 from .auth import hash_password, verify_password, make_token, current_user, admin_user
-from . import live, ai
+from . import live, ai, highlightly
 
 Base.metadata.create_all(bind=engine)
 app = FastAPI(title="Krikbuzz Live API", version="0.2.0", description="Live cricket, predictions, fan chat and AI match assistant")
@@ -43,7 +43,7 @@ async def shutdown():
 
 @app.get("/api/health")
 def health():
-    return {"status": "ok", "service": "krikbuzz-live", "ai_configured": bool(os.getenv("GEMINI_API_KEY"))}
+    return {"status": "ok", "service": "krikbuzz-live", "ai_configured": bool(os.getenv("GEMINI_API_KEY")), "highlightly_configured": bool(os.getenv("HIGHLIGHTLY_API_KEY"))}
 
 
 def user_json(user):
@@ -74,6 +74,23 @@ def matches(db: Session = Depends(get_db)):
     last = db.scalar(select(Ball).where(Ball.match_id == "demo").order_by(Ball.seq.desc()).limit(1))
     return [{"id": "demo", "title": "India vs Australia", "format": "T20", "status": "LIVE", "seq": last.seq if last else 0}]
 
+
+@app.get("/api/highlightly/matches")
+def highlightly_matches(date: str | None = None, timezone: str = "Asia/Kolkata"):
+    from datetime import date as date_type
+    selected_date = date or date_type.today().isoformat()
+    try:
+        return highlightly.get_matches(selected_date, timezone)
+    except highlightly.HighlightlyError as exc:
+        raise HTTPException(exc.status_code, str(exc))
+
+
+@app.get("/api/highlightly/matches/{match_id}")
+def highlightly_match_detail(match_id: str):
+    try:
+        return highlightly.get_match(match_id)
+    except highlightly.HighlightlyError as exc:
+        raise HTTPException(exc.status_code, str(exc))
 
 @app.get("/api/matches/{match_id}/balls")
 def balls(match_id: str, since: int = 0, db: Session = Depends(get_db)):

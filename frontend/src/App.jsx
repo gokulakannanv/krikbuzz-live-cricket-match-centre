@@ -19,6 +19,10 @@ function App(){
   const [bucket,setBucket]=useState('6-10')
   const [leaderboard,setLeaderboard]=useState([])
   const [error,setError]=useState('')
+  const [providerMatches,setProviderMatches]=useState([])
+  const [providerError,setProviderError]=useState('')
+  const [providerDetail,setProviderDetail]=useState(null)
+  const [providerLoading,setProviderLoading]=useState(false)
   const lastSeqRef=useRef(0)
   const lastSeq=balls.at(-1)?.seq||0
   useEffect(()=>{lastSeqRef.current=lastSeq},[lastSeq])
@@ -69,6 +73,32 @@ function App(){
     const timer=setInterval(load,20000)
     return()=>clearInterval(timer)
   },[tab])
+
+  useEffect(()=>{
+    let alive=true
+    const load=async()=>{
+      try{
+        const today=new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"})
+        const r=await fetch("/api/highlightly/matches?date="+today+"&timezone=Asia%2FKolkata")
+        const d=await r.json()
+        if(!r.ok)throw Error(d.detail||"Unable to load Highlightly matches")
+        if(alive){setProviderMatches(d.matches||[]);setProviderError("")}
+      }catch(e){if(alive)setProviderError(e.message)}
+    }
+    load()
+    const timer=setInterval(load,60000)
+    return()=>{alive=false;clearInterval(timer)}
+  },[])
+  async function openProviderMatch(id){
+    setProviderLoading(true);setProviderDetail(null)
+    try{
+      const r=await fetch("/api/highlightly/matches/"+id)
+      const d=await r.json()
+      if(!r.ok)throw Error(d.detail||"Unable to load match scorecard")
+      setProviderDetail(d)
+    }catch(e){setProviderError(e.message)}
+    finally{setProviderLoading(false)}
+  }
   async function auth(e){
     e.preventDefault();setError('')
     try{
@@ -106,7 +136,7 @@ function App(){
   function logout(){localStorage.removeItem('kb_token');localStorage.removeItem('kb_user');setToken('');setUser(null)}
   if(!token)return <main className="auth-wrap"><section className="auth-card"><div className="brand"><Radio/> KRIKBUZZ <span>LIVE</span></div><h1>{mode==='login'?'Welcome back':'Join the match'}</h1><p>Follow every ball. Predict the over. Back your team.</p><form onSubmit={auth}>{mode==='signup'&&<input placeholder="Your name" required value={form.name} onChange={e=>setForm({...form,name:e.target.value})}/>}<input type="email" placeholder="Email address" required value={form.email} onChange={e=>setForm({...form,email:e.target.value})}/><input type="password" placeholder="Password (8+ characters)" required value={form.password} onChange={e=>setForm({...form,password:e.target.value})}/><button className="primary">{mode==='login'?<LogIn size={17}/>:<UserPlus size={17}/>} {mode==='login'?'Log in':'Create account'}</button></form>{error&&<p className="error">{error}</p>}<button className="link" onClick={()=>setMode(mode==='login'?'signup':'login')}>{mode==='login'?'New here? Create an account':'Already registered? Log in'}</button><small>Demo admin: admin@krikbuzz.local / Admin123!</small></section></main>
   return <div className="app"><header><div className="brand"><Radio/> KRIKBUZZ <span>LIVE</span></div><div className="head-right"><span className={connected?'online':'offline'}>{connected?<Wifi size={15}/>:<WifiOff size={15}/>} {connected?'LIVE CONNECTION':'RECONNECTING'}</span><span className="user">{user?.name}</span><button className="logout" onClick={logout}>Log out</button></div></header>
-    <main className="layout"><section className="main-col"><div className="match-heading"><div><span className="eyebrow"><i/> DEMO MATCH · T20</span><h1>India <small>vs</small> Australia</h1><p>Always-live simulated match centre</p></div><span className="live-pill">● LIVE</span></div>
+    <main className="layout"><section className="main-col"><section className="panel" style={{marginBottom:18}}><div className="panel-title"><h2>Highlightly live cricket</h2><span>Refreshes every 60 seconds</span></div>{providerError&&<p className="muted">{providerError}</p>}{!providerMatches.length&&!providerError&&<p className="muted">No fixtures returned for today, or waiting for API data…</p>}{providerMatches.map(m=><button key={m.id} className="quick-q" style={{display:"block",width:"100%",textAlign:"left",padding:"12px 0"}} onClick={()=>openProviderMatch(m.id)}><b>{m.homeTeam?.name||"Home"} vs {m.awayTeam?.name||"Away"}</b><span style={{display:"block",fontSize:13,opacity:.8}}>{m.format||"Cricket"} · {m.league?.name||"Fixture"} · {m.state?.description||"Status unavailable"}</span><span style={{display:"block",fontSize:13}}>{m.state?.teams?.home?.score||"—"} · {m.state?.teams?.away?.score||"—"} {m.state?.report||""}</span></button>)}{providerLoading&&<p className="muted">Loading scorecard…</p>}{providerDetail&&<div className="answer"><b>{providerDetail.homeTeam?.name||"Home"} vs {providerDetail.awayTeam?.name||"Away"}</b><p>{providerDetail.state?.report||providerDetail.state?.description||"Match details"}</p>{(providerDetail.statistics||[]).map((inn,i)=><p key={i}>{inn.team?.name}: <b>{inn.team?.runs}/{inn.team?.wickets}</b> ({inn.team?.overs} overs)</p>)}</div>}</section><div className="match-heading"><div><span className="eyebrow"><i/> DEMO MATCH · T20</span><h1>India <small>vs</small> Australia</h1><p>Always-live simulated match centre</p></div><span className="live-pill">● LIVE</span></div>
       <div className="score-card"><div className="score-top"><span>INDIA</span><span>{currentInnings===1?'1ST':'2ND'} INNINGS</span></div><div className="score-line"><strong>{score.runs}/{score.wickets}</strong><span>{overs} <small>OVERS</small></span></div><div className="score-bottom"><span>Run rate <b>{rr}</b></span><span>Legal balls <b>{score.legal}</b></span><span>Ball #{lastSeq}</span></div></div>
       <nav className="tabs">{[['feed','Live feed',Activity],['predict','Predict',Trophy],['chat','Fan chat',MessageCircle],['ask','AI chat',Sparkles],['coach','AI coach',Activity],['leaderboard','Leaderboard',Trophy]].map(([id,label,Icon])=><button key={id} className={tab===id?'active':''} onClick={()=>setTab(id)}><Icon size={16}/>{label}</button>)}</nav>
       {error&&<div className="notice" role="status">{error}<button onClick={()=>setError('')}>×</button></div>}

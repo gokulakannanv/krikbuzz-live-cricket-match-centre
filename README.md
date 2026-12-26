@@ -5,6 +5,8 @@ A real-time cricket match centre starter built with **React + Vite**, **FastAPI*
 ## Features
 
 - Live ball-by-ball feed over WebSockets, with reconnect/replay from the last sequence number.
+- Highlightly live fixtures and score summaries through a secure backend integration (refreshes every 60 seconds).
+- Match detail scorecards and innings statistics from Highlightly.
 - Demo simulator generates a delivery approximately every 2.5 seconds.
 - JWT authentication with fan/admin roles.
 - Prediction buckets for each upcoming over; correct predictions earn 10 points when the over completes.
@@ -56,9 +58,16 @@ Copy `backend/.env.example` to `backend/.env` and set:
 ```env
 GEMINI_API_KEY=your_gemini_api_key
 GEMINI_MODEL=gemini-2.5-flash
+HIGHLIGHTLY_API_KEY=your_direct_highlightly_api_key
 ```
 
 Restart FastAPI after setting the key. Without it, AI chat and recommendations use local data-driven fallback responses. Never commit `.env` or expose the API key in frontend code.
+
+## Highlightly live cricket data
+
+Create `backend/.env` from `.env.example` and set `HIGHLIGHTLY_API_KEY` to the key from your direct Highlightly account. The backend calls `https://cricket.highlightly.net` with the `x-rapidapi-key` header; the key is never sent to the browser. The dashboard loads fixtures and score summaries for the current India date and refreshes every 60 seconds. Select a fixture to load its match detail and innings scorecard.
+
+API routes: `GET /api/highlightly/matches?date=YYYY-MM-DD&timezone=Asia/Kolkata` and `GET /api/highlightly/matches/{id}`. The fixtures endpoint provides general match information and score summaries; it is not a ball-by-ball commentary feed. Keep the simulator as a separate demo for predictions/chat until a provider delivery feed is added.
 
 ## Main API routes
 
